@@ -15,7 +15,7 @@ def parse_properties(filepath: str) -> dict[str, str]:
     return props
 
 
-def find_dirs_with_target(root_path: str) -> list[tuple[str, str, dict[str, str]]]:
+def find_builds(root_path: str) -> list[tuple[str, str, dict[str, str]]]:
     os.chdir(root_path)
     return [
         (os.path.basename(dirpath), dirpath, parse_properties(os.path.join(dirpath, TARGET_FILE)))
@@ -26,6 +26,6 @@ def find_dirs_with_target(root_path: str) -> list[tuple[str, str, dict[str, str]
 
 if __name__ == "__main__":
     path = sys.argv[1]
-    results = find_dirs_with_target(path)
-    for d in results:
-        print(d)
+    results = find_builds(path)
+    for build in results:
+        print(f">   {build}")
