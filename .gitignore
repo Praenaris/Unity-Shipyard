@@ -1,28 +1,42 @@
-### C#
-# Build results
-[Bb]in/
-[Oo]bj/
+### Python
+# Byte-compiled files
+__pycache__/
+*.py[cod]
+*$py.class
 
-# Visual Studio cache/options directory
-.vs/
+# C extensions
+*.so
 
-# User-specific files
-*.suo
-*.user
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
 
-# Debug symbols
-*.pdb
+# dotenv environment variable files
+.env
 
-# NuGet Packages
-*.nupkg
-**/[Pp]ackages/*
-!**/[Pp]ackages/build/
+# Virtual environments
+.venv
+env/
+venv/
 
-# .NET build artifacts
-artifacts/
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.pytest_cache/
 
-# Publish output
-publish/
+# Type checkers
+.mypy_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+# .python-version
 
 ### macOS
 # Finder metadata
