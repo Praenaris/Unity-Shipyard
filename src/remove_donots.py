@@ -4,7 +4,6 @@ import shutil
 import sys
 
 
-
 from list_builds import find_builds
 
 REGEX_PATTERN: str = r".*([Dd]o[Nn]ot|[Dd]ont).*"
@@ -19,9 +18,8 @@ def find_donots(root_path: str) -> list[str]:
     ]
 
 
-def remove_donots(root_path: str) -> None:
-    for child_path in find_donots(root_path):
-        shutil.rmtree(child_path)
+def remove_donot(donot: str) -> None:
+    shutil.rmtree(donot)
 
 
 if __name__ == "__main__":
@@ -29,4 +27,4 @@ if __name__ == "__main__":
     results = find_donots(path)
     for donot in results:
         print(f">   {donot}")
-        shutil.rmtree(donot)
+        remove_donot(path)

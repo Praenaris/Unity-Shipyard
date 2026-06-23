@@ -1,6 +1,7 @@
 import os
 import sys
 
+
 TARGET_FILE = "build.properties"
 
 
@@ -16,10 +17,9 @@ def parse_properties(filepath: str) -> dict[str, str]:
 
 
 def find_builds(root_path: str) -> list[tuple[str, str, dict[str, str]]]:
-    os.chdir(root_path)
     return [
         (os.path.basename(dirpath), dirpath, parse_properties(os.path.join(dirpath, TARGET_FILE)))
-        for dirpath, _, filenames in os.walk(".")
+        for dirpath, _, filenames in os.walk(root_path)
         if TARGET_FILE in filenames
     ]
 
