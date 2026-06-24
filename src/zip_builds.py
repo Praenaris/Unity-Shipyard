@@ -19,6 +19,6 @@ if __name__ == "__main__":
     path = sys.argv[1]
     results = find_builds(path)
     for build in results:
-        zip_name = f"{build[2]['application_name']}-{build[2]['build_target']}-v{build[2]['application_version']}.zip"
+        zip_name = f"{build[2]['application_name']}-v{build[2]['application_version']}-{build[0]}.zip"
         print(f">   {zip_name}")
         zip_build(build[1], zip_name)

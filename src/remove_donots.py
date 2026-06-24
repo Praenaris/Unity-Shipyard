@@ -18,8 +18,8 @@ def find_donots(root_path: str) -> list[str]:
     ]
 
 
-def remove_donot(donot: str) -> None:
-    shutil.rmtree(donot)
+def remove_donot(donot_path: str) -> None:
+    shutil.rmtree(donot_path)
 
 
 if __name__ == "__main__":
@@ -27,4 +27,4 @@ if __name__ == "__main__":
     results = find_donots(path)
     for donot in results:
         print(f">   {donot}")
-        remove_donot(path)
+        remove_donot(donot)
