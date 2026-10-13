@@ -2,14 +2,21 @@
 
 Guidance for Claude Code when working in this repository.
 
+## Local session git rule (mandatory)
+
+When working **locally** (not in a cloud session), **never touch git**: do not stage,
+unstage, commit, merge, pull, push, checkout, stash, reset, tag, or otherwise modify the
+repository or index unless explicitly asked. Only edit files and report what changed.
+Read-only commands (`git status`, `git diff`, `git log`) are fine. The cloud workflow
+below applies to cloud sessions only.
+
 ## Cloud session git workflow (mandatory)
 
 - **Start of every cloud session:** fetch the development branch and merge it into
   your working branch so you are up to date, e.g.
-  `git fetch origin master && git merge origin/master`.
-  The development branch is currently **`master`**. A `develop` branch will be created
-  at some point; once it exists, merge from `develop` instead (check for it with
-  `git ls-remote --heads origin develop` at session start) and update this section.
+  `git fetch origin develop && git merge origin/develop`.
+  The development branch is **`develop`**. `master` is the release branch: it is only
+  updated by the `Auto Merge & Tag` workflow (see below), never by hand.
 - Stay on the branch the session assigned you (e.g. `claude`) unless told otherwise.
   On that branch you may freely work, commit and push.
 - Do **not** create, check out, push to, merge into, delete, open PRs against, or
@@ -20,8 +27,9 @@ Guidance for Claude Code when working in this repository.
 
 **Shipyard** — game-development automation scripts by Praenaris, licensed Apache 2.0.
 It is early-stage: a set of small Python CLI scripts that post-process **Unity player
-build output** before shipping. There is no Unity project or C# code in this repo yet,
-even though `.editorconfig` and `.gitattributes` are pre-configured for Unity/C#.
+build output** before shipping. It is laid out as a Unity (UPM) package
+(`package.json`, name `com.praenaris.shipyard`), but there is no C# code yet, even though
+`.editorconfig` and `.gitattributes` are pre-configured for Unity/C#.
 
 ## Layout
 
@@ -30,8 +38,20 @@ src/
   list_builds.py    # find build folders (contain build.properties) and parse them
   remove_donots.py  # delete "DoNotShip"-style folders inside each build folder
   zip_builds.py     # zip each build folder as <name>-v<version>-<folder>.zip
+.github/
+  FUNDING.yml                       # sponsor links
+  workflows/auto-merge-and-tag.yml  # release automation (see below)
 .idea/              # PyCharm project (Python 3.10 SDK, venv/ excluded)
+package.json        # UPM package manifest; "version" drives releases
 ```
+
+## Releases
+
+`package.json` `version` is the single source of truth. On every push to `develop`, the
+`Auto Merge & Tag` workflow checks whether tag `v<version>` exists; if not, it merges
+`develop` into `master` (`--no-ff`) and tags the merge `v<version>`. Pushes that don't
+bump the version do nothing. So: to release, bump `version` on `develop`; never push
+to `master` or create `v*` tags by hand. The version must be `MAJOR.MINOR.PATCH`.
 
 ## Running
 
@@ -51,7 +71,8 @@ Scripts import each other as top-level modules (`from list_builds import find_bu
 which works because Python puts the script's own directory on `sys.path`. Keep new
 scripts in `src/` and import siblings the same way; there is no package/`__init__.py`.
 
-There are no tests, linter config, or CI. Validate changes by running the scripts
+There are no tests, linter config, or CI checks (the only workflow is release
+automation). Validate changes by running the scripts
 against a throwaway directory tree, for example:
 
 ```
@@ -97,32 +118,30 @@ Never point `remove_donots.py` at a real directory while testing.
 
 ### License footer
 
-Append to the end of every code file, separated from the code by two blank lines,
-and nothing after the last line (no final newline). The text mirrors `NOTICE.md`;
-use the language's line-comment syntax. Python:
+Append the Praenaris banner to the end of every code file, separated from the code by
+**four blank lines**, with nothing after the last line (no final newline — `W292` is
+ignored in the PyCharm inspection profile for this reason). Copy it byte-for-byte from
+an existing file in `src/`; every line is padded to the same width. Python uses
+`'''` string literals per line:
 
-```python
+````python
+'''                                                                                                                '''
+'''       `7MM"""Mq.`7MM"""Mq.       db     `7MM"""YMM  `7MN.   `7MF'     db     `7MM"""Mq. `7MMF' .M"""bgd        '''
+'''         MM   `MM. MM   `MM.     ;MM:      MM    `7    MMN.    M      ;MM:      MM   `MM.  MM  ,MI    "Y        '''
+'''         MM   ,M9  MM   ,M9     ,V^MM.     MM   d      M YMb   M     ,V^MM.     MM   ,M9   MM  `MMb.            '''
+'''         MMmmdM9   MMmmdM9     ,M  `MM     MMmmMM      M  `MN. M    ,M  `MM     MMmmdM9    MM    `YMMNq.        '''
+'''         MM        MM  YM.     AbmmmqMA    MM   Y  ,   M   `MM.M    AbmmmqMA    MM  YM.    MM  .     `MM        '''
+'''         MM        MM   `Mb.  A'     VML   MM     ,M   M     YMM   A'     VML   MM   `Mb.  MM  Mb     dM        '''
+'''       .JMML.    .JMML. .JMM.AMA.   .AMMA.JMMmmmmMMM .JML.    YM .AMA.   .AMMA.JMML. .JMM.JMML.P"Ybmmd"         '''
+'''                                                                                                                '''
+'''                 Licensed under the Apache License, Version 2.0.  See LICENSE.md for more info.                 '''
+'''                                     Copyright © 2026. All rights reserved.                                     '''
+'''                                                                                                                '''
+````
 
-
-#
-#   Copyright 2026, Praenaris
-#
-#   Licensed under the Apache License, Version 2.0 (the "License");
-#   you may not use this file except in compliance with the License.
-#   You may obtain a copy of the License at
-#
-#       http://www.apache.org/licenses/LICENSE-2.0
-#
-#   Unless required by applicable law or agreed to in writing, software
-#   distributed under the License is distributed on an "AS IS" BASIS,
-#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-#   See the License for the specific language governing permissions and
-#   limitations under the License.
-#
-```
-
-For C# use `//` in place of `#`. Update the year range (e.g. `2026-2027`) when a file
-is edited in a later year.
+For other languages, keep the same art and text but swap the per-line delimiters for
+that language's comment syntax (e.g. `//` for C#, `#` for YAML). Update the year
+(e.g. `2026-2027`) when a file is edited in a later year.
 
 ## Repo conventions
 
@@ -137,8 +156,7 @@ is edited in a later year.
 ## Known loose ends
 
 - `README.md` references `./Logo.png`, which isn't in the repo, and its Issues link
-  points to `Praenaris/Shipyard` rather than this repo (`Praenaris/unity-shipyard`).
+  points to `Praenaris/Shipyard` rather than this repo (`Praenaris/Unity-Shipyard`).
 - No argument validation: running a script without a path raises `IndexError`.
-- The existing scripts in `src/` don't carry the license footer yet.
 - `.editorconfig` and `.gitattributes` end with a footer banner naming another project;
   it must be replaced (e.g. with the Praenaris license footer) before distribution.
