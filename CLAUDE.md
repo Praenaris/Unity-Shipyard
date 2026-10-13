@@ -129,8 +129,9 @@ is edited in a later year.
 - `.gitattributes` routes Unity binary assets through Git LFS, sets
   `unityyamlmerge` for Unity YAML, and forces LF for `.cs`/`.sh`, CRLF for `.bat`/`.cmd`.
   Note `*.zip` is LFS-tracked — don't commit generated build zips.
-- Config files carry a "Dragon Resonance … Copyright © 2022-2026" footer banner with a
-  date-version stamp (`YYYY.MM.DD.N`); preserve it and bump the stamp when editing those files.
+- **This is a generic package distributed publicly.** Never reference any other project,
+  product, game or codebase anywhere in the repo — code, comments, config files, docs,
+  commit messages, or this file. Use only Shipyard / Praenaris naming.
 - Commit messages: short imperative sentences ("Fix …", "Prepare script for …").
 
 ## Known loose ends
@@ -139,3 +140,5 @@ is edited in a later year.
   points to `Praenaris/Shipyard` rather than this repo (`Praenaris/unity-shipyard`).
 - No argument validation: running a script without a path raises `IndexError`.
 - The existing scripts in `src/` don't carry the license footer yet.
+- `.editorconfig` and `.gitattributes` end with a footer banner naming another project;
+  it must be replaced (e.g. with the Praenaris license footer) before distribution.
