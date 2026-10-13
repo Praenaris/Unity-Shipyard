@@ -2,6 +2,20 @@
 
 Guidance for Claude Code when working in this repository.
 
+## Cloud session git workflow (mandatory)
+
+- **Start of every cloud session:** fetch the development branch and merge it into
+  your working branch so you are up to date, e.g.
+  `git fetch origin master && git merge origin/master`.
+  The development branch is currently **`master`**. A `develop` branch will be created
+  at some point; once it exists, merge from `develop` instead (check for it with
+  `git ls-remote --heads origin develop` at session start) and update this section.
+- Stay on the branch the session assigned you (e.g. `claude`) unless told otherwise.
+  On that branch you may freely work, commit and push.
+- Do **not** create, check out, push to, merge into, delete, open PRs against, or
+  otherwise manage any other branch unless explicitly requested. Fetching the
+  development branch for the start-of-session merge is the only exception.
+
 ## What this is
 
 **Shipyard** — game-development automation scripts by Praenaris, licensed Apache 2.0.
@@ -64,6 +78,12 @@ Never point `remove_donots.py` at a real directory while testing.
 
 ## Code style
 
+- **Dependencies are always sorted alphabetically**: imports within each block
+  (`import os`, `import re`, `import shutil`, `import sys`), and likewise any future
+  dependency lists (`requirements.txt`, `using` directives, Unity `manifest.json`
+  packages, `.asmdef` references, etc.).
+- **Every code file ends with the Praenaris license footer** (see below), with **no
+  trailing newline** after it.
 - PEP 8 with type hints on all function signatures; module-level constants in
   `UPPER_CASE` with type annotation where helpful.
 - Small, single-purpose functions; list comprehensions favoured over loops for
@@ -74,6 +94,35 @@ Never point `remove_donots.py` at a real directory while testing.
   and prints one `">   <item>"` line per processed item.
 - For any future C# / Unity files, follow `.editorconfig`: UTF-8, LF, **tabs**
   (width 4), no final newline.
+
+### License footer
+
+Append to the end of every code file, separated from the code by two blank lines,
+and nothing after the last line (no final newline). The text mirrors `NOTICE.md`;
+use the language's line-comment syntax. Python:
+
+```python
+
+
+#
+#   Copyright 2026, Praenaris
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+#
+```
+
+For C# use `//` in place of `#`. Update the year range (e.g. `2026-2027`) when a file
+is edited in a later year.
 
 ## Repo conventions
 
@@ -89,3 +138,4 @@ Never point `remove_donots.py` at a real directory while testing.
 - `README.md` references `./Logo.png`, which isn't in the repo, and its Issues link
   points to `Praenaris/Shipyard` rather than this repo (`Praenaris/unity-shipyard`).
 - No argument validation: running a script without a path raises `IndexError`.
+- The existing scripts in `src/` don't carry the license footer yet.
