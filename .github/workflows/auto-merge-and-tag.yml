@@ -1,0 +1,64 @@
+name: Auto Merge & Tag
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+
+concurrency:
+  group: auto-merge-and-tag
+  cancel-in-progress: false
+
+jobs:
+  tag-version:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Output package version
+        id: packageVersion
+        shell: bash
+        run: |
+          version=$(jq -r '.version' package.json)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=package.json::Invalid version '$version', expected MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check for existing tag
+        id: tagCheck
+        shell: bash
+        env:
+          TAG: v${{ steps.packageVersion.outputs.value }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "Tag $TAG already exists, nothing to release."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge and tag into default branch
+        if: steps.tagCheck.outputs.exists == 'false'
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+          TAG: v${{ steps.packageVersion.outputs.value }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout "$DEFAULT_BRANCH"
+          git merge --no-ff "$SOURCE_SHA" -m "Actions: Merge $SOURCE_BRANCH into $DEFAULT_BRANCH ($TAG)"
+          git tag -a "$TAG" -m "$TAG"
+          git push --atomic origin "$DEFAULT_BRANCH" "refs/tags/$TAG"
