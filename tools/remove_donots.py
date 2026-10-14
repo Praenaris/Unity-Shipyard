@@ -36,7 +36,7 @@ def main() -> None:
         print("No DoNot folders to remove")
     failures = 0
     for donot in donots:
-        print(f">   {donot}")
+        print(f">   {donot}", flush=True)
         try:
             remove_donot(donot)
         except OSError as error:

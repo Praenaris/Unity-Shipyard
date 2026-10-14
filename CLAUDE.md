@@ -95,14 +95,13 @@ Stdlib only — no dependencies, no `requirements.txt`, no virtualenv needed.
 Target interpreter is Python 3.10 (per `.idea/misc.xml`); code uses PEP 585
 generics (`dict[str, str]`), so 3.9+ is the floor.
 
-Each script takes a root directory and walks it recursively. `list_builds.py` and
-`remove_donots.py` make it optional, falling back to `builds_path` from `.shipyard`
-(`zip_builds.py` still requires it):
+Each script takes an optional root directory and walks it recursively; without it they
+fall back to `builds_path` from `.shipyard`:
 
 ```bash
 python tools/list_builds.py   [root]   # print name, path, properties per build
 python tools/remove_donots.py [root]   # DESTRUCTIVE: rmtree matching folders, no prompt
-python tools/zip_builds.py    <root>   # write zips next to each build folder
+python tools/zip_builds.py    [root]   # write zips next to each build folder
 ```
 
 ### Where code goes
@@ -173,9 +172,13 @@ against the file's folder), `keys()`; raw dict in `.values`.
   matches; a folder that fails to delete is reported on stderr, the rest continue,
   and the script exits 1 at the end.
 - **Zipping** (`zip_builds`): requires `application_name` and `application_version`
-  in `build.properties` (a missing key raises `KeyError`). The zip is written to the
-  build folder's **parent** directory, with paths stored relative to the build folder.
-  Run `remove_donots.py` before `zip_builds.py`.
+  in `build.properties`; a build missing either is skipped with a message. The zip
+  (`zip_name(build)`) is written to the build folder's **parent** directory, with paths
+  stored relative to the build folder, sorted, and empty folders kept. It is written
+  to `<zip>.tmp` and swapped in only on success, so an existing zip is never left
+  half-written; `strict_timestamps=False` tolerates pre-1980 file dates. Failures are
+  reported, the rest continue, exit code 1 at the end. Run `remove_donots.py` before
+  `zip_builds.py`.
 
 ## Code style
 
@@ -238,6 +241,5 @@ that language's comment syntax (e.g. `//` for C#, `#` for YAML). Update the year
 
 - `README.md` references `./Logo.png`, which isn't in the repo, and its Issues link
   points to `Praenaris/Shipyard` rather than this repo (`Praenaris/Unity-Shipyard`).
-- No argument validation: running a script without a path raises `IndexError`.
 - `.editorconfig` and `.gitattributes` end with a footer banner naming another project;
   it must be replaced (e.g. with the Praenaris license footer) before distribution.
