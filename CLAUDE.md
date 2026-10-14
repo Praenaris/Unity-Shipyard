@@ -34,16 +34,50 @@ build output** before shipping. It is laid out as a Unity (UPM) package
 ## Layout
 
 ```
-src/
+tools/              # MAIN FOLDER: user-facing executable scripts live here
   list_builds.py    # find build folders (contain build.properties) and parse them
   remove_donots.py  # delete "DoNotShip"-style folders inside each build folder
   zip_builds.py     # zip each build folder as <name>-v<version>-<folder>.zip
+  util/             # libraries / helper modules used by the tools (not run directly)
+  legacy/           # READ-ONLY reference of an older tool (see "Roadmap")
 .github/
   FUNDING.yml                       # sponsor links
   workflows/auto-merge-and-tag.yml  # release automation (see below)
 .idea/              # PyCharm project (Python 3.10 SDK, venv/ excluded)
 package.json        # UPM package manifest; "version" drives releases
 ```
+
+## Roadmap
+
+`tools/legacy/` holds an older tool kept only as a **reference of capabilities** Shipyard
+should progressively match and surpass. Never import from it, edit it, or copy its
+naming; reimplement features cleanly in `tools/` / `tools/util/` following this file's
+conventions.
+Work happens **step by step as the user requests it** — do not start roadmap items on
+your own initiative.
+
+Legacy capabilities to carry over (improved):
+
+- **Single CLI entry point** with subcommands (legacy: `--remove-donots`, `--push-itchio`)
+  instead of one script per task, with argument validation and a usage message.
+- **Safe deletion**: list matches first, report "nothing to remove", then confirm before
+  deleting (legacy used a 3 s countdown; prefer `--dry-run` / `--yes`).
+- **DoNot matching of files too**, at any depth (legacy), while keeping the current
+  scoping to build folders.
+- **itch.io upload** via `butler push <dir> <user>/<product>:<channel> --userversion <v>`
+  plus pass-through extra arguments; refuse missing/empty directories.
+- **Steam upload** (legacy only had an empty placeholder) — e.g. via `steamcmd` and a
+  generated app-build `.vdf`.
+
+Legacy flaws **not** to reproduce:
+
+- External process results ignored (no return-code check, stderr discarded), so failed
+  uploads look successful. Always check exit codes and surface output.
+- Version read from an external `contexter` CLI, silently empty if missing. Use
+  `build.properties` (`application_version`) and fail loudly when absent.
+- Mutable class-level attributes shared between instances (`matches: list[str] = []`).
+- Walking into directories that were already matched/deleted (prune `os.walk`).
+- Unvalidated positional arguments (`IndexError`), bare `exit()` builtin.
 
 ## Releases
 
@@ -62,14 +96,24 @@ generics (`dict[str, str]`), so 3.9+ is the floor.
 Each script takes one argument, a root directory, and walks it recursively:
 
 ```bash
-python src/list_builds.py   <root>   # print (folder_name, path, properties) per build
-python src/remove_donots.py <root>   # DESTRUCTIVE: rmtree matching folders, no prompt
-python src/zip_builds.py    <root>   # write zips next to each build folder
+python tools/list_builds.py   <root>   # print (folder_name, path, properties) per build
+python tools/remove_donots.py <root>   # DESTRUCTIVE: rmtree matching folders, no prompt
+python tools/zip_builds.py    <root>   # write zips next to each build folder
 ```
 
-Scripts import each other as top-level modules (`from list_builds import find_builds`),
-which works because Python puts the script's own directory on `sys.path`. Keep new
-scripts in `src/` and import siblings the same way; there is no package/`__init__.py`.
+### Where code goes
+
+- **`tools/`** (and future subfolders of it) is where almost all scripts and utilities
+  are created. Files directly in a tools folder are **executables the user runs**; each
+  ends with an `if __name__ == "__main__":` block.
+- **`tools/util/`** holds the **libraries and helper modules** those tools use. They are
+  imported, never run by the user, and have no `__main__` block.
+- Tools import helpers as `from util.<module> import <name>`; this works because Python
+  puts the running script's directory (`tools/`) on `sys.path`, and `util/` is an
+  implicit namespace package (no `__init__.py`). Modules inside `util/` import each other
+  the same way (`from util.<module> import …`), never relatively.
+- Existing tools still import each other directly (`from list_builds import find_builds`);
+  shared logic like this should move into `util/` as the tools are reworked.
 
 There are no tests, linter config, or CI checks (the only workflow is release
 automation). Validate changes by running the scripts
@@ -121,7 +165,7 @@ Never point `remove_donots.py` at a real directory while testing.
 Append the Praenaris banner to the end of every code file, separated from the code by
 **four blank lines**, with nothing after the last line (no final newline — `W292` is
 ignored in the PyCharm inspection profile for this reason). Copy it byte-for-byte from
-an existing file in `src/`; every line is padded to the same width. Python uses
+an existing file in `tools/`; every line is padded to the same width. Python uses
 `'''` string literals per line:
 
 ````python
