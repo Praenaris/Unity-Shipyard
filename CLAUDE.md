@@ -94,10 +94,11 @@ Stdlib only — no dependencies, no `requirements.txt`, no virtualenv needed.
 Target interpreter is Python 3.10 (per `.idea/misc.xml`); code uses PEP 585
 generics (`dict[str, str]`), so 3.9+ is the floor.
 
-Each script takes one argument, a root directory, and walks it recursively:
+Each script takes a root directory and walks it recursively. `list_builds.py` makes it
+optional, falling back to `builds_path` from `.shipyard` (the others still require it):
 
 ```bash
-python tools/list_builds.py   <root>   # print (folder_name, path, properties) per build
+python tools/list_builds.py   [root]   # print name, path, properties per build
 python tools/remove_donots.py <root>   # DESTRUCTIVE: rmtree matching folders, no prompt
 python tools/zip_builds.py    <root>   # write zips next to each build folder
 ```
@@ -113,8 +114,9 @@ python tools/zip_builds.py    <root>   # write zips next to each build folder
   puts the running script's directory (`tools/`) on `sys.path`, and `util/` is an
   implicit namespace package (no `__init__.py`). Modules inside `util/` import each other
   the same way (`from util.<module> import …`), never relatively.
-- Existing tools still import each other directly (`from list_builds import find_builds`);
-  shared logic like this should move into `util/` as the tools are reworked.
+- Exception: `list_builds.py` is both a tool and a semi-utility; it stays in `tools/`
+  and other tools import it directly (`from list_builds import find_builds,
+  resolve_builds_path`). Other shared logic belongs in `util/`.
 
 There are no tests, linter config, or CI checks (the only workflow is release
 automation). Validate changes by running the scripts
@@ -151,8 +153,12 @@ against the file's folder), `keys()`; raw dict in `.values`.
 ## Behaviour details
 
 - **Build detection** (`list_builds.find_builds`): any directory containing a file
-  named `build.properties`. Returns `(basename, dirpath, props)` tuples. Properties
-  are `key=value` lines; blank lines and `#` comments are skipped; whitespace trimmed.
+  named `build.properties`. Returns `Build(name, path, properties)` named tuples
+  (index access `[0..2]` still works), sorted by path; `path` is absolute. The walk does
+  not descend into a build folder once found (no nested builds). Properties are parsed
+  with `util.shipyard_config.parse_config` (same `key = value` format as `.shipyard`).
+  `resolve_builds_path(argument)` returns the argument as an absolute path, or the
+  `.shipyard` `builds_path`, raising `LookupError` if neither is available.
 - **Do-not folders** (`remove_donots`): only *immediate child directories* of a build
   folder whose name matches `.*([Dd]o[Nn]ot|[Dd]ont).*` (e.g. Unity's
   `*_BurstDebugInformation_DoNotShip`, `*_BackUpThisFolder_ButDontShipItWithYourGame`).

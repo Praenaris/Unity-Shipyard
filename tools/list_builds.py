@@ -1,34 +1,50 @@
 import os
 import sys
+from typing import NamedTuple
 
 
-TARGET_FILE = "build.properties"
+from util.shipyard_config import load_config, parse_config
 
 
-def parse_properties(filepath: str) -> dict[str, str]:
-    props = {}
-    with open(filepath) as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, _, value = line.partition("=")
-                props[key.strip()] = value.strip()
-    return props
+TARGET_FILE: str = "build.properties"
+BUILDS_PATH_KEY: str = "builds_path"
 
 
-def find_builds(root_path: str) -> list[tuple[str, str, dict[str, str]]]:
-    return [
-        (os.path.basename(dirpath), dirpath, parse_properties(os.path.join(dirpath, TARGET_FILE)))
-        for dirpath, _, filenames in os.walk(root_path)
-        if TARGET_FILE in filenames
-    ]
+class Build(NamedTuple):
+    name: str
+    path: str
+    properties: dict[str, str]
+
+
+def find_builds(root_path: str) -> list[Build]:
+    builds = []
+    for dirpath, dirnames, filenames in os.walk(os.path.abspath(root_path)):
+        if TARGET_FILE in filenames:
+            builds.append(Build(os.path.basename(dirpath), dirpath, parse_config(os.path.join(dirpath, TARGET_FILE))))
+            dirnames.clear()
+        else:
+            dirnames.sort()
+    return builds
+
+
+def resolve_builds_path(argument: str | None = None) -> str:
+    if argument:
+        return os.path.abspath(argument)
+    config = load_config()
+    if config is None or not config.has(BUILDS_PATH_KEY):
+        raise LookupError(f"No builds path given and no '{BUILDS_PATH_KEY}' found in a .shipyard file")
+    return config.get_path(BUILDS_PATH_KEY)
 
 
 if __name__ == "__main__":
-    path = sys.argv[1]
-    results = find_builds(path)
-    for build in results:
-        print(f">   {build}")
+    try:
+        path = resolve_builds_path(sys.argv[1] if len(sys.argv) > 1 else None)
+    except LookupError as error:
+        sys.exit(f"{error}\nUsage: list_builds.py [builds_path]")
+    if not os.path.isdir(path):
+        sys.exit(f"Builds path not found: {path}")
+    for build in find_builds(path):
+        print(f">   {build.name}  {build.path}  {build.properties}")
 
 
 
