@@ -1,34 +1,24 @@
-import os
+import atexit
 import sys
 
 
-TARGET_FILE = "build.properties"
+PAUSE_MESSAGE: str = "Press Enter to exit..."
 
 
-def parse_properties(filepath: str) -> dict[str, str]:
-    props = {}
-    with open(filepath) as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, _, value = line.partition("=")
-                props[key.strip()] = value.strip()
-    return props
+def is_interactive() -> bool:
+    return sys.stdin is not None and sys.stdout is not None and sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def find_builds(root_path: str) -> list[tuple[str, str, dict[str, str]]]:
-    return [
-        (os.path.basename(dirpath), dirpath, parse_properties(os.path.join(dirpath, TARGET_FILE)))
-        for dirpath, _, filenames in os.walk(root_path)
-        if TARGET_FILE in filenames
-    ]
+def pause_if_interactive() -> None:
+    if is_interactive():
+        try:
+            input(PAUSE_MESSAGE)
+        except (EOFError, KeyboardInterrupt):
+            pass
 
 
-if __name__ == "__main__":
-    path = sys.argv[1]
-    results = find_builds(path)
-    for build in results:
-        print(f">   {build}")
+def pause_on_exit() -> None:
+    atexit.register(pause_if_interactive)
 
 
 

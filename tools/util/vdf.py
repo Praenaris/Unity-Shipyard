@@ -1,33 +1,29 @@
-import os
-import re
-import shutil
-import sys
+VdfNode = dict[str, "str | VdfNode"]
 
 
-from list_builds import find_builds
-
-REGEX_PATTERN: str = r".*([Dd]o[Nn]ot|[Dd]ont).*"
-
-
-def find_donots(root_path: str) -> list[str]:
-    return [
-        os.path.join(entry[1], child)
-        for entry in find_builds(root_path)
-        for child in os.listdir(entry[1])
-        if os.path.isdir(os.path.join(entry[1], child)) and re.match(REGEX_PATTERN, child)
-    ]
+INDENT: str = "\t"
+ESCAPES: dict[str, str] = {"\\": "\\\\", "\"": "\\\"", "\n": "\n", "\r": "", "\t": "\t"}
 
 
-def remove_donot(donot_path: str) -> None:
-    shutil.rmtree(donot_path)
+def quote(text: str) -> str:
+    return "\"" + "".join(ESCAPES.get(char, char) for char in text) + "\""
 
 
-if __name__ == "__main__":
-    path = sys.argv[1]
-    results = find_donots(path)
-    for donot in results:
-        print(f">   {donot}")
-        remove_donot(donot)
+def dump_lines(node: VdfNode, depth: int = 0) -> list[str]:
+    lines = []
+    for key, value in node.items():
+        if isinstance(value, dict):
+            lines.append(f"{INDENT * depth}{quote(key)}")
+            lines.append(f"{INDENT * depth}{{")
+            lines.extend(dump_lines(value, depth + 1))
+            lines.append(f"{INDENT * depth}}}")
+        else:
+            lines.append(f"{INDENT * depth}{quote(key)}{INDENT}{quote(value)}")
+    return lines
+
+
+def dumps(node: VdfNode) -> str:
+    return "\n".join(dump_lines(node)) + "\n"
 
 
 
