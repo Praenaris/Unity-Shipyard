@@ -3,6 +3,7 @@ import sys
 from typing import NamedTuple
 
 
+from util.console import pause_on_exit
 from util.shipyard_config import load_config, parse_config
 
 
@@ -36,7 +37,7 @@ def resolve_builds_path(argument: str | None = None) -> str:
     return config.get_path(BUILDS_PATH_KEY)
 
 
-if __name__ == "__main__":
+def main() -> None:
     try:
         path = resolve_builds_path(sys.argv[1] if len(sys.argv) > 1 else None)
     except LookupError as error:
@@ -45,6 +46,11 @@ if __name__ == "__main__":
         sys.exit(f"Builds path not found: {path}")
     for build in find_builds(path):
         print(f">   {build.name}  {build.path}  {build.properties}")
+
+
+if __name__ == "__main__":
+    pause_on_exit()
+    main()
 
 
 

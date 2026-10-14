@@ -40,6 +40,7 @@ tools/              # MAIN FOLDER: user-facing executable scripts live here
   zip_builds.py     # zip each build folder as <name>-v<version>-<folder>.zip
   util/             # libraries / helper modules used by the tools (not run directly)
     shipyard_config.py  # locate + load the host project's .shipyard file
+    console.py          # pause_on_exit(): "Press Enter to exit..." on manual runs
   legacy/           # READ-ONLY reference of an older tool (see "Roadmap")
 .github/
   FUNDING.yml                       # sponsor links
@@ -94,12 +95,13 @@ Stdlib only — no dependencies, no `requirements.txt`, no virtualenv needed.
 Target interpreter is Python 3.10 (per `.idea/misc.xml`); code uses PEP 585
 generics (`dict[str, str]`), so 3.9+ is the floor.
 
-Each script takes a root directory and walks it recursively. `list_builds.py` makes it
-optional, falling back to `builds_path` from `.shipyard` (the others still require it):
+Each script takes a root directory and walks it recursively. `list_builds.py` and
+`remove_donots.py` make it optional, falling back to `builds_path` from `.shipyard`
+(`zip_builds.py` still requires it):
 
 ```bash
 python tools/list_builds.py   [root]   # print name, path, properties per build
-python tools/remove_donots.py <root>   # DESTRUCTIVE: rmtree matching folders, no prompt
+python tools/remove_donots.py [root]   # DESTRUCTIVE: rmtree matching folders, no prompt
 python tools/zip_builds.py    <root>   # write zips next to each build folder
 ```
 
@@ -108,6 +110,11 @@ python tools/zip_builds.py    <root>   # write zips next to each build folder
 - **`tools/`** (and future subfolders of it) is where almost all scripts and utilities
   are created. Files directly in a tools folder are **executables the user runs**; each
   ends with an `if __name__ == "__main__":` block.
+- Tools put their CLI logic in `main()` and end with
+  `if __name__ == "__main__":` → `pause_on_exit()` then `main()`. The pause is
+  registered with `atexit`, so it shows after any exit message or traceback, and only
+  when stdin and stdout are both a console (double-click / manual terminal run); piped,
+  CI or script-driven runs never block.
 - **`tools/util/`** holds the **libraries and helper modules** those tools use. They are
   imported, never run by the user, and have no `__main__` block.
 - Tools import helpers as `from util.<module> import <name>`; this works because Python
@@ -160,8 +167,11 @@ against the file's folder), `keys()`; raw dict in `.values`.
   `resolve_builds_path(argument)` returns the argument as an absolute path, or the
   `.shipyard` `builds_path`, raising `LookupError` if neither is available.
 - **Do-not folders** (`remove_donots`): only *immediate child directories* of a build
-  folder whose name matches `.*([Dd]o[Nn]ot|[Dd]ont).*` (e.g. Unity's
+  folder whose name contains `[Dd]o[Nn]ot|[Dd]ont` (`DONOT_PATTERN`, e.g. Unity's
   `*_BurstDebugInformation_DoNotShip`, `*_BackUpThisFolder_ButDontShipItWithYourGame`).
+  Symlinked folders are skipped. Prints "No DoNot folders to remove" when nothing
+  matches; a folder that fails to delete is reported on stderr, the rest continue,
+  and the script exits 1 at the end.
 - **Zipping** (`zip_builds`): requires `application_name` and `application_version`
   in `build.properties` (a missing key raises `KeyError`). The zip is written to the
   build folder's **parent** directory, with paths stored relative to the build folder.
@@ -181,8 +191,9 @@ against the file's folder), `keys()`; raw dict in `.values`.
   collection building.
 - Two blank lines separate the stdlib import block from local imports (E302/E303 are
   intentionally ignored in the PyCharm inspection profile).
-- Each script ends with an `if __name__ == "__main__":` block that reads `sys.argv[1]`
-  and prints one `">   <item>"` line per processed item.
+- Each tool has a `main()` (reads its arguments, validates them, exits via
+  `sys.exit("<message>")` on errors) and prints one `">   <item>"` line per processed
+  item; the `__main__` block only calls `pause_on_exit()` and `main()`.
 - For any future C# / Unity files, follow `.editorconfig`: UTF-8, LF, **tabs**
   (width 4), no final newline.
 

@@ -4,17 +4,19 @@ import shutil
 import sys
 
 
-from list_builds import find_builds
+from list_builds import find_builds, resolve_builds_path
+from util.console import pause_on_exit
 
-REGEX_PATTERN: str = r".*([Dd]o[Nn]ot|[Dd]ont).*"
+
+DONOT_PATTERN: re.Pattern = re.compile(r"[Dd]o[Nn]ot|[Dd]ont")
 
 
 def find_donots(root_path: str) -> list[str]:
     return [
-        os.path.join(entry[1], child)
-        for entry in find_builds(root_path)
-        for child in os.listdir(entry[1])
-        if os.path.isdir(os.path.join(entry[1], child)) and re.match(REGEX_PATTERN, child)
+        entry.path
+        for build in find_builds(root_path)
+        for entry in sorted(os.scandir(build.path), key=lambda entry: entry.name)
+        if entry.is_dir(follow_symlinks=False) and DONOT_PATTERN.search(entry.name)
     ]
 
 
@@ -22,12 +24,31 @@ def remove_donot(donot_path: str) -> None:
     shutil.rmtree(donot_path)
 
 
-if __name__ == "__main__":
-    path = sys.argv[1]
-    results = find_donots(path)
-    for donot in results:
+def main() -> None:
+    try:
+        path = resolve_builds_path(sys.argv[1] if len(sys.argv) > 1 else None)
+    except LookupError as error:
+        sys.exit(f"{error}\nUsage: remove_donots.py [builds_path]")
+    if not os.path.isdir(path):
+        sys.exit(f"Builds path not found: {path}")
+    donots = find_donots(path)
+    if not donots:
+        print("No DoNot folders to remove")
+    failures = 0
+    for donot in donots:
         print(f">   {donot}")
-        remove_donot(donot)
+        try:
+            remove_donot(donot)
+        except OSError as error:
+            failures += 1
+            print(f"    Failed: {error}", file=sys.stderr)
+    if failures:
+        sys.exit(f"{failures} DoNot folder(s) could not be removed")
+
+
+if __name__ == "__main__":
+    pause_on_exit()
+    main()
 
 
 
