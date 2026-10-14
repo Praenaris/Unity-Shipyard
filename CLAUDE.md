@@ -39,6 +39,7 @@ tools/              # MAIN FOLDER: user-facing executable scripts live here
   remove_donots.py  # delete "DoNotShip"-style folders inside each build folder
   zip_builds.py     # zip each build folder as <name>-v<version>-<folder>.zip
   util/             # libraries / helper modules used by the tools (not run directly)
+    shipyard_config.py  # locate + load the host project's .shipyard file
   legacy/           # READ-ONLY reference of an older tool (see "Roadmap")
 .github/
   FUNDING.yml                       # sponsor links
@@ -127,6 +128,25 @@ against a throwaway directory tree, for example:
 ```
 
 Never point `remove_donots.py` at a real directory while testing.
+
+## Host project configuration (`.shipyard`)
+
+Shipyard is meant to live inside bigger projects (e.g. as a subfolder). The host project
+places a `.shipyard` file at (or above) its root: simple `key = value` lines, `#`
+comments, values optionally wrapped in `"` or `'`. Path values are relative to the
+`.shipyard` file's folder, e.g.:
+
+```
+builds_path = "./Builds"
+project_path = "./<UnityProject>"
+self_path = "./Shipyard"
+```
+
+`util/shipyard_config.py` handles it: `load_config(start_path=None)` searches upward
+from `start_path` (default: the current working directory, then the module's own
+location) and returns a `ShipyardConfig` or `None`. Accessors: `has`, `get(key,
+default)`, `require(key)` (raises `KeyError`), `get_path(key)` (absolute, resolved
+against the file's folder), `keys()`; raw dict in `.values`.
 
 ## Behaviour details
 
