@@ -38,9 +38,11 @@ tools/              # MAIN FOLDER: user-facing executable scripts live here
   list_builds.py    # find build folders (contain build.properties) and parse them
   remove_donots.py  # delete "DoNotShip"-style folders inside each build folder
   zip_builds.py     # zip each build folder as <name>-v<version>-<folder>.zip
+  download_steamworks_achievements_loctable.py  # sheet TSV -> <appid>_loc_all.vdf
   util/             # libraries / helper modules used by the tools (not run directly)
     shipyard_config.py  # locate + load the host project's .shipyard file
     console.py          # pause_on_exit(): "Press Enter to exit..." on manual runs
+    vdf.py              # dumps(): nested dicts -> Valve KeyValues (VDF) text
   legacy/           # READ-ONLY reference of an older tool (see "Roadmap")
 .github/
   FUNDING.yml                       # sponsor links
@@ -148,6 +150,8 @@ comments, values optionally wrapped in `"` or `'`. Path values are relative to t
 builds_path = "./Builds"
 project_path = "./<UnityProject>"
 self_path = "./Shipyard"
+steamworks_appid = "<appid>"
+steamworks_achievements_loctable_link = "<spreadsheet TSV export URL>"
 ```
 
 `util/shipyard_config.py` handles it: `load_config(start_path=None)` searches upward
@@ -179,6 +183,19 @@ against the file's folder), `keys()`; raw dict in `.values`.
   half-written; `strict_timestamps=False` tolerates pre-1980 file dates. Failures are
   reported, the rest continue, exit code 1 at the end. Run `remove_donots.py` before
   `zip_builds.py`.
+- **Achievements loctable** (`download_steamworks_achievements_loctable`): no
+  arguments. Downloads the TSV at `.shipyard` `steamworks_achievements_loctable_link`
+  and writes `<steamworks_appid>_loc_all.vdf` into the **current working directory**
+  (the tool's folder when double-clicked). Table layout: first column is the key,
+  one column per language; row `__INCLUDE` (`TRUE`/`FALSE`) selects languages, row
+  `__STEAMWORKS_LANGKEY` gives the VDF language key (`english`, `schinese`, …); only
+  rows whose key starts with `ACH_` become tokens, **using the sheet key as the token
+  name** (Steamworks tokens must match). Empty cells are omitted. Output:
+  `"lang" { "<langkey>" { "Tokens" { "<KEY>" "<text>" } } }`, tabs, LF, UTF-8 without
+  BOM. All row/key names are constants at the top of the file. An included language
+  without a langkey, a missing metadata row, a download or config error exits 1.
+- **VDF writing** (`util.vdf.dumps`): nested `dict[str, str | dict]` → tab-indented
+  KeyValues text; escapes `\\`, `"`, newlines and tabs in keys and values.
 
 ## Code style
 
