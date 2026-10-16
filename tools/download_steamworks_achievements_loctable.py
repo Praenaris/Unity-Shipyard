@@ -1,3 +1,4 @@
+import csv
 import os
 import sys
 import urllib.request
@@ -5,21 +6,22 @@ import urllib.request
 
 from util.console import pause_on_exit
 from util.shipyard_config import load_config
-from util.vdf import VdfNode, dumps
+from util.system_paths import desktop_path
 
 
 APPID_KEY: str = "steamworks_appid"
 LINK_KEY: str = "steamworks_achievements_loctable_link"
-OUTPUT_FILE: str = "{appid}_loc_all.vdf"
+OUTPUT_FILE: str = "{appid}-achievements-localization.csv"
 DOWNLOAD_TIMEOUT: float = 30.0
 
 INCLUDE_ROW: str = "__INCLUDE"
 INCLUDE_VALUE: str = "TRUE"
 LANGKEY_ROW: str = "__STEAMWORKS_LANGKEY"
 TOKEN_PREFIX: str = "ACH_"
+FIELD_SUFFIXES: dict[str, str] = {"_NAME": "name", "_DESC": "description"}
 
-VDF_ROOT_KEY: str = "lang"
-VDF_TOKENS_KEY: str = "Tokens"
+CSV_API_NAME_HEADER: str = "api_name"
+CSV_FIELD_HEADER: str = "field"
 
 
 def download_table(url: str) -> list[list[str]]:
@@ -39,20 +41,49 @@ def cell(row: list[str], column: int) -> str:
     return row[column].strip() if column < len(row) else ""
 
 
-def build_loctable(rows: list[list[str]]) -> VdfNode:
+def find_languages(rows: list[list[str]]) -> dict[str, int]:
     include_row = find_row(rows, INCLUDE_ROW)
     langkey_row = find_row(rows, LANGKEY_ROW)
-    token_rows = [row for row in rows if row[0].strip().startswith(TOKEN_PREFIX)]
-    languages = {}
-    for column in range(1, len(include_row)):
-        if cell(include_row, column).upper() != INCLUDE_VALUE:
+    included = [column for column in range(1, len(include_row))
+                if cell(include_row, column).upper() == INCLUDE_VALUE]
+    for column in included:
+        if not cell(langkey_row, column):
+            print(f"Skipping column {column + 1} ({cell(rows[0], column)}): included but has no {LANGKEY_ROW}",
+                  file=sys.stderr)
+    languages = {cell(langkey_row, column): column for column in included if cell(langkey_row, column)}
+    return dict(sorted(languages.items()))
+
+
+def split_key(key: str) -> tuple[str, str] | None:
+    suffix = next((suffix for suffix in FIELD_SUFFIXES if key.endswith(suffix)), None)
+    return (key[:-len(suffix)], FIELD_SUFFIXES[suffix]) if suffix else None
+
+
+def build_loctable(rows: list[list[str]], languages: dict[str, int]) -> list[list[str]]:
+    cells = {}
+    for row in rows:
+        key = row[0].strip()
+        if not key.startswith(TOKEN_PREFIX):
             continue
-        langkey = cell(langkey_row, column)
-        if not langkey:
-            raise LookupError(f"Column {column + 1} is included but has no {LANGKEY_ROW}")
-        tokens = {row[0].strip(): cell(row, column) for row in token_rows if cell(row, column)}
-        languages[langkey] = {VDF_TOKENS_KEY: tokens}
-    return {VDF_ROOT_KEY: languages}
+        split = split_key(key)
+        if split is None:
+            print(f"Skipping row '{key}': no {'/'.join(FIELD_SUFFIXES)} suffix", file=sys.stderr)
+            continue
+        cells[split] = [cell(row, column) for column in languages.values()]
+    api_names = sorted({api_name for api_name, _ in cells})
+    header = [CSV_API_NAME_HEADER, CSV_FIELD_HEADER, *languages]
+    body = [[api_name, field, *cells[api_name, field]]
+            for api_name in api_names for field in FIELD_SUFFIXES.values() if (api_name, field) in cells]
+    return [header, *body]
+
+
+def output_folder() -> str:
+    try:
+        return desktop_path()
+    except LookupError as error:
+        script_folder = os.path.dirname(os.path.abspath(__file__))
+        print(f"{error}, writing next to the script instead", file=sys.stderr)
+        return script_folder
 
 
 def main() -> None:
@@ -69,15 +100,16 @@ def main() -> None:
     except OSError as error:
         sys.exit(f"Could not download the table: {error}")
     try:
-        loctable = build_loctable(rows)
+        languages = find_languages(rows)
     except LookupError as error:
         sys.exit(str(error))
-    for langkey, language in loctable[VDF_ROOT_KEY].items():
-        print(f">   {langkey}: {len(language[VDF_TOKENS_KEY])} tokens")
-    output_path = os.path.join(os.getcwd(), OUTPUT_FILE.format(appid=appid))
-    with open(output_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(dumps(loctable))
-    print(f"Written {output_path}")
+    output_path = os.path.join(output_folder(), OUTPUT_FILE.format(appid=appid))
+    loctable = build_loctable(rows, languages)
+    for langkey in languages:
+        print(f">   {langkey}")
+    with open(output_path, "w", encoding="utf-8-sig", newline="") as f:
+        csv.writer(f).writerows(loctable)
+    print(f"Written {output_path} ({len(loctable) - 1} rows)")
 
 
 if __name__ == "__main__":
